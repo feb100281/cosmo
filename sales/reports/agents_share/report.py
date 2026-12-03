@@ -126,7 +126,6 @@ def agents_table(df: pd.DataFrame, prev: pd.DataFrame) -> pd.DataFrame:
 def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None = None,
                 p1: date | None = None, p2: date | None = None) -> bytes:
     from openpyxl import Workbook
-    from openpyxl.chart import BarChart, LineChart, Reference
     from openpyxl.styles import Alignment, Border
     from openpyxl.utils import get_column_letter
     from openpyxl.utils.dataframe import dataframe_to_rows
@@ -187,7 +186,7 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
         ("Продажи всего, ₽", "net", "money", "Оборот всех подразделений"),
         ("Через дизайнеров, ₽", "net_ag", "money", "Продажи с заполненным полем «Агент»"),
         ("Доля дизайнеров в обороте", "share_net", "share", "Через дизайнеров / продажи всего"),
-        ("Заказов всего", "orders", "qty", "Уникальные номера заказов клиента"),
+        ("Заказов с продажами", "orders", "qty", "Номера заказов клиента, по которым были продажи в периоде"),
         ("Заказов с дизайнером", "orders_ag", "qty", ""),
         ("Доля заказов дизайнеров", "share_orders", "share", ""),
         ("Средний заказ дизайнера, ₽", "avg_ag", "money", "Оборот дизайнеров / их заказы"),
@@ -286,8 +285,9 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
                                 f"{money(abs(d_st.iloc[0]))})"))
     else:
         L.append(("p", "За период продаж нет."))
-    L.append(("note", "Дизайнер — продажа с заполненным полем «Агент» в 1С, в любом подразделении. Заказ — номер "
-                      "заказа клиента; продажи без заказа (розница) входят в оборот, но не в число заказов."))
+    L.append(("note", "Дизайнер — продажа с заполненным полем «Агент» в 1С, в любом подразделении. Заказы — "
+                      "уникальные номера заказов клиента, по которым были продажи (отгрузки) в периоде, в том числе "
+                      "созданные раньше. Продажи без заказа (розница) входят в оборот, но не в число заказов."))
     r = 2
     for kind, text in L:
         if kind in ("h1", "h2", "note"):
@@ -304,13 +304,13 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
         r += 1
 
     common = {"net": "Продажи всего, ₽", "net_ag": "Через дизайнеров, ₽", "share_net": "Доля дизайнеров",
-              "part_ag": "Доля в обороте дизайнеров", "orders": "Заказов всего", "orders_ag": "Заказов дизайнеров",
+              "part_ag": "Доля в обороте дизайнеров", "orders": "Заказов с продажами", "orders_ag": "Заказов дизайнеров",
               "share_orders": "Доля заказов", "avg_ag": "Ср. заказ дизайнера, ₽", "agents": "Дизайнеров"}
     formats = {"Продажи всего, ₽": FMT_MONEY, "Через дизайнеров, ₽": FMT_MONEY, "Ср. заказ дизайнера, ₽": FMT_MONEY,
                "Доля дизайнеров": FMT_SHARE, "Доля в обороте дизайнеров": FMT_SHARE, "Доля заказов": FMT_SHARE,
-               "Заказов всего": FMT_QTY, "Заказов дизайнеров": FMT_QTY, "Дизайнеров": FMT_QTY}
+               "Заказов с продажами": FMT_QTY, "Заказов дизайнеров": FMT_QTY, "Дизайнеров": FMT_QTY}
 
-    def table_sheet(name, title, t, key, key_title, key_w, chart: bool = False):
+    def table_sheet(name, title, t, key, key_title, key_w):
         ws = wb.create_sheet(name)
         write(ws, t, {key: key_title, **common})
         hdr = style_table_sheet(ws, title=title, subtitle=stamp, freeze_col=2,
@@ -318,33 +318,20 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
                                 wrap_headers=list(common.values()))
         for h, f in formats.items():
             set_number_format(ws, hdr, [h], f)
-        widths(ws, [key_w, 15, 15, 11, 13, 11, 12, 11, 15, 11])
+        widths(ws, [key_w, 16, 17, 13, 14, 14, 14, 12, 16, 13])
+        ws.row_dimensions[hdr].height = 46
         n = len(t)
         tot = {"Продажи всего, ₽": t["net"].sum(), "Через дизайнеров, ₽": t["net_ag"].sum(),
                "Доля дизайнеров": _share(t["net_ag"].sum(), t["net"].sum()), "Доля в обороте дизайнеров": 1.0,
-               "Заказов всего": cur["orders"], "Заказов дизайнеров": cur["orders_ag"],
+               "Заказов с продажами": cur["orders"], "Заказов дизайнеров": cur["orders_ag"],
                "Доля заказов": cur["share_orders"], "Ср. заказ дизайнера, ₽": cur["avg_ag"],
                "Дизайнеров": cur["agents"]}
         total_row(ws, hdr, tot, formats)
-        if chart and n:
-            ch = BarChart()
-            ch.type = "bar"
-            ch.style = 10
-            ch.title = "Доля дизайнеров в продажах"
-            ch.y_axis.numFmt = "0%"
-            ch.y_axis.majorGridlines = None
-            ch.legend = None
-            ch.add_data(Reference(ws, min_col=4, min_row=hdr, max_row=hdr + n), titles_from_data=True)
-            ch.set_categories(Reference(ws, min_col=1, min_row=hdr + 1, max_row=hdr + n))
-            ch.series[0].graphicalProperties.solidFill = "2F6656"
-            ch.height, ch.width = max(6, 0.7 * n + 2), 16
-            ws.add_chart(ch, f"L{hdr}")
         return ws
 
-    table_sheet("По подразделениям", "ДИЗАЙНЕРЫ ПО ПОДРАЗДЕЛЕНИЯМ", st, "store", "Подразделение", 28, chart=True)
-    table_sheet("По менеджерам", "ДИЗАЙНЕРЫ ПО МЕНЕДЖЕРАМ", by(df, "manager"), "manager", "Менеджер", 30, chart=True)
-    table_sheet("По категориям", "ЧТО ПОКУПАЮТ ЧЕРЕЗ ДИЗАЙНЕРОВ", by(df, "root_cat"), "root_cat", "Раздел", 26,
-                chart=True)
+    table_sheet("По подразделениям", "ДИЗАЙНЕРЫ ПО ПОДРАЗДЕЛЕНИЯМ", st, "store", "Подразделение", 28)
+    table_sheet("По менеджерам", "ДИЗАЙНЕРЫ ПО МЕНЕДЖЕРАМ", by(df, "manager"), "manager", "Менеджер", 30)
+    table_sheet("По категориям", "ЧТО ПОКУПАЮТ ЧЕРЕЗ ДИЗАЙНЕРОВ", by(df, "root_cat"), "root_cat", "Раздел", 26)
 
     # --- Дизайнеры
     ag = agents_table(df, prev)
@@ -391,29 +378,6 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
         set_number_format(ws, hdr, ["Заказов дизайнеров", "Дизайнеров"], FMT_QTY)
         set_number_format(ws, hdr, ["Доля дизайнеров"], FMT_SHARE)
         widths(ws, [10, 16, 16, 12, 12, 11])
-        n = len(mt)
-        bar = BarChart()
-        bar.title = "Продажи: всего и через дизайнеров"
-        bar.style = 10
-        bar.add_data(Reference(ws, min_col=2, max_col=3, min_row=hdr, max_row=hdr + n), titles_from_data=True)
-        bar.set_categories(Reference(ws, min_col=1, min_row=hdr + 1, max_row=hdr + n))
-        bar.y_axis.numFmt = "#,##0"
-        bar.series[0].graphicalProperties.solidFill = "CBD9D3"
-        bar.series[1].graphicalProperties.solidFill = "2F6656"
-        bar.height, bar.width = 8, 18
-        ws.add_chart(bar, f"H{hdr}")
-        line = LineChart()
-        line.title = "Доля дизайнеров в обороте"
-        line.style = 12
-        line.add_data(Reference(ws, min_col=4, min_row=hdr, max_row=hdr + n), titles_from_data=True)
-        line.set_categories(Reference(ws, min_col=1, min_row=hdr + 1, max_row=hdr + n))
-        line.y_axis.numFmt = "0%"
-        line.legend = None
-        line.series[0].graphicalProperties.line.solidFill = "C1663A"
-        line.series[0].graphicalProperties.line.width = 28000
-        line.series[0].smooth = False
-        line.height, line.width = 8, 18
-        ws.add_chart(line, f"H{hdr + 18}")
 
     # --- Детализация
     det = df[df["is_agent"]].groupby(["agent", "store", "manager", "order_no", "root_cat"], dropna=False,
@@ -444,7 +408,7 @@ def build_excel(df: pd.DataFrame, d1: date, d2: date, prev: pd.DataFrame | None 
     build_toc(
         wb, title="Дизайнеры в продажах", subtitle=period,
         params="Дизайнер — продажа с заполненным полем «Агент» в 1С, в любом подразделении. "
-               "Суммы — продажи за вычетом возвратов." + (f" Сравнение — с {prev_l}." if has_prev else ""),
+               "Суммы — продажи за вычетом возвратов. Заказы — номера заказов с продажами в периоде." + (f" Сравнение — с {prev_l}." if has_prev else ""),
         sheets=sheets,
         cards=[("ОБОРОТ ДИЗАЙНЕРОВ, ₽", float(cur["net_ag"]), FMT_MONEY, f"{pct(cur['share_net'])} всех продаж"),
                ("ЗАКАЗОВ ДИЗАЙНЕРОВ", int(cur["orders_ag"]), FMT_QTY, f"{pct(cur['share_orders'])} всех заказов"),
