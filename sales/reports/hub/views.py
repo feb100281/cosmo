@@ -27,6 +27,13 @@ REPORTS = [
         "url_name": "reports_sku",
         "icon": "fa-solid fa-barcode",
     },
+    {
+        "title": "Возвраты",
+        "text": "Excel: каждая операция возврата денег (как в газете и ДДС) и возврат товара по данным продаж. "
+                "Любой период, всё или одно подразделение.",
+        "url_name": "reports_returns",
+        "icon": "fa-solid fa-rotate-left",
+    },
 ]
 
 
@@ -74,3 +81,51 @@ def sku_view(request):
         "hub_url": reverse("reports_hub"),
     }
     return render(request, "admin/reports/sku.html", context)
+
+
+def returns_view(request):
+    """Детализация возвратов за период и подразделение."""
+    from sales.reports.returns_detail.data import goods_returns, money_returns, store_names
+
+    yesterday = date.today() - timedelta(days=1)
+    error = ""
+    start_s = request.GET.get("start") or yesterday.replace(day=1).isoformat()
+    end_s = request.GET.get("end") or yesterday.isoformat()
+    store = request.GET.get("store", "")
+
+    if request.GET.get("download"):
+        try:
+            start, end = date.fromisoformat(start_s), date.fromisoformat(end_s)
+        except ValueError:
+            error = "Укажите даты начала и конца периода"
+        else:
+            if start > end:
+                error = "Дата начала позже даты окончания"
+            elif (end - start).days + 1 > MAX_DAYS:
+                error = f"Период не может быть длиннее {MAX_DAYS} дней"
+            else:
+                from django.http import HttpResponse
+
+                from sales.reports.returns_detail.xlsx import build_returns_excel
+
+                data = build_returns_excel(money_returns(start, end, store or None),
+                                           goods_returns(start, end, store or None), start, end, store or None)
+                name = f"Returns_{start:%Y%m%d}_{end:%Y%m%d}.xlsx"
+                resp = HttpResponse(
+                    data, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                resp["Content-Disposition"] = f'attachment; filename="{name}"'
+                resp["Cache-Control"] = "no-store"
+                return resp
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "Возвраты",
+        "start": start_s,
+        "end": end_s,
+        "store": store,
+        "stores": store_names(),
+        "presets": _presets(),
+        "error": error,
+        "hub_url": reverse("reports_hub"),
+    }
+    return render(request, "admin/reports/returns.html", context)
