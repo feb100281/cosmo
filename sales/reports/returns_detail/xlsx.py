@@ -20,8 +20,11 @@ def build_returns_excel(money: pd.DataFrame, goods: pd.DataFrame, d1: date, d2: 
     from openpyxl.utils import get_column_letter
     from openpyxl.utils.dataframe import dataframe_to_rows
 
+    from openpyxl.styles import Alignment, Border
+
     from sales.reports.xl_brand import (
-        FMT_DATE, FMT_MONEY, FMT_QTY, build_toc, finalize, set_number_format, style_table_sheet,
+        FMT_DATE, FMT_MONEY, FMT_QTY, NAVY, NAVY_3, TOTAL_ROW, build_toc, fill, finalize, font,
+        set_number_format, side, style_table_sheet,
     )
 
     period = _rng(d1, d2)
@@ -37,6 +40,30 @@ def build_returns_excel(money: pd.DataFrame, goods: pd.DataFrame, d1: date, d2: 
     def widths(ws, values):
         for i, w in enumerate(values, start=1):
             ws.column_dimensions[get_column_letter(i)].width = w
+
+    def date_format(ws, hdr, title="Дата"):
+        for cc in range(1, ws.max_column + 1):
+            if ws.cell(row=hdr, column=cc).value == title:
+                for r in range(hdr + 1, ws.max_row + 1):
+                    c = ws.cell(row=r, column=cc)
+                    if c.value is not None:
+                        c.number_format = FMT_DATE
+                        c.alignment = Alignment(horizontal="left", vertical="center")
+
+    def total_row(ws, hdr, label, sums: dict):
+        """Строка «Итого» под таблицей; автофильтр её не захватывает."""
+        r = ws.max_row + 1
+        n = ws.max_column
+        for cc in range(1, n + 1):
+            head = ws.cell(row=hdr, column=cc).value
+            v = label if cc == 1 else sums.get(head)
+            c = ws.cell(row=r, column=cc, value=v)
+            c.font = font(10, True, NAVY_3)
+            c.fill = fill(TOTAL_ROW)
+            c.border = Border(top=side(NAVY, "medium"), bottom=side(NAVY, "double"))
+            if head in sums:
+                c.number_format = FMT_QTY if "шт" in str(head) else FMT_MONEY
+                c.alignment = Alignment(horizontal="right", vertical="center")
 
     # Сводка по подразделениям
     m = money.copy() if not money.empty else pd.DataFrame(columns=["store", "kind", "amount"])
@@ -73,28 +100,29 @@ def build_returns_excel(money: pd.DataFrame, goods: pd.DataFrame, d1: date, d2: 
     # Деньги: каждая операция
     cols = {"date": "Дата", "store": "Подразделение", "kind": "Вид возврата", "amount": "Сумма, ₽",
             "order_number": "Заказ", "client": "Клиент", "manager": "Менеджер", "register": "Документ 1С",
-            "oper_type": "Тип операции", "cash_deck": "Касса / счёт", "doc_number": "Номер документа",
-            "in_report": "В газете"}
+            "oper_type": "Тип операции", "cash_deck": "Касса / счёт", "doc_number": "Номер документа"}
     md = money.copy() if not money.empty else pd.DataFrame(columns=list(cols))
     if len(md):
-        md["in_report"] = md["in_report"].map({True: "да", False: "нет (без подразделения)"})
-        md["date"] = pd.to_datetime(md["date"])
+        md["date"] = pd.to_datetime(md["date"]).dt.date
+        md["amount"] = md["amount"].abs()
     ws = wb.create_sheet("Возвраты денег")
     write(ws, md.reindex(columns=list(cols)).rename(columns=cols))
     hdr = style_table_sheet(ws, title="ВОЗВРАТЫ ДЕНЕГ КЛИЕНТАМ",
                             subtitle=f"{len(md)} операций на {md['amount'].abs().sum():,.0f} ₽ · {stamp}"
                                      .replace(",", " "),
-                            freeze_col=3, key_headers=("Сумма, ₽",), wrap_headers=("В газете",))
+                            freeze_col=3, key_headers=("Сумма, ₽",))
     set_number_format(ws, hdr, ["Сумма, ₽"], FMT_MONEY)
-    set_number_format(ws, hdr, ["Дата"], FMT_DATE)
-    widths(ws, [12, 24, 24, 14, 14, 30, 24, 44, 44, 22, 16, 14])
+    date_format(ws, hdr)
+    if len(md):
+        total_row(ws, hdr, "Итого", {"Сумма, ₽": float(md["amount"].sum())})
+    widths(ws, [12, 24, 24, 14, 14, 30, 24, 44, 44, 22, 16])
 
     # Товар: возвраты в продажах
     gcols = {"date": "Дата", "store": "Подразделение", "order_number": "Заказ", "fullname": "Номенклатура",
              "article": "Артикул", "qty": "Кол-во, шт.", "amount": "Сумма возврата, ₽"}
     gd = goods.copy() if not goods.empty else pd.DataFrame(columns=list(gcols))
     if len(gd):
-        gd["date"] = pd.to_datetime(gd["date"])
+        gd["date"] = pd.to_datetime(gd["date"]).dt.date
     ws = wb.create_sheet("Возвраты товара")
     write(ws, gd.reindex(columns=list(gcols)).rename(columns=gcols))
     hdr = style_table_sheet(ws, title="ВОЗВРАТ ТОВАРА (ДАННЫЕ ПРОДАЖ)",
@@ -102,7 +130,10 @@ def build_returns_excel(money: pd.DataFrame, goods: pd.DataFrame, d1: date, d2: 
                             freeze_col=3, key_headers=("Сумма возврата, ₽",))
     set_number_format(ws, hdr, ["Сумма возврата, ₽"], FMT_MONEY)
     set_number_format(ws, hdr, ["Кол-во, шт."], FMT_QTY)
-    set_number_format(ws, hdr, ["Дата"], FMT_DATE)
+    date_format(ws, hdr)
+    if len(gd):
+        total_row(ws, hdr, "Итого", {"Кол-во, шт.": float(gd["qty"].sum()),
+                                                      "Сумма возврата, ₽": float(gd["amount"].sum())})
     widths(ws, [12, 24, 16, 50, 16, 11, 16])
 
     total_money = float(m["abs"].sum()) if len(m) else 0.0
