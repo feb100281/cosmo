@@ -34,6 +34,13 @@ REPORTS = [
         "url_name": "reports_returns",
         "icon": "fa-solid fa-rotate-left",
     },
+    {
+        "title": "Дизайнеры в продажах",
+        "text": "Excel: какую долю оборота и заказов дают дизайнеры (агенты) — по подразделениям, менеджерам "
+                "и каждому дизайнеру. Любой период.",
+        "url_name": "reports_agents",
+        "icon": "fa-solid fa-pen-ruler",
+    },
 ]
 
 
@@ -129,3 +136,47 @@ def returns_view(request):
         "hub_url": reverse("reports_hub"),
     }
     return render(request, "admin/reports/returns.html", context)
+
+
+def agents_view(request):
+    """Доля дизайнеров (агентов) в продажах за период."""
+    yesterday = date.today() - timedelta(days=1)
+    error = ""
+    start_s = request.GET.get("start") or yesterday.replace(day=1).isoformat()
+    end_s = request.GET.get("end") or yesterday.isoformat()
+
+    if request.GET.get("download"):
+        try:
+            start, end = date.fromisoformat(start_s), date.fromisoformat(end_s)
+        except ValueError:
+            error = "Укажите даты начала и конца периода"
+        else:
+            if start > end:
+                error = "Дата начала позже даты окончания"
+            elif (end - start).days + 1 > MAX_DAYS:
+                error = f"Период не может быть длиннее {MAX_DAYS} дней"
+            else:
+                from django.http import HttpResponse
+
+                from sales.reports.agents_share.report import build_excel, load
+                from sales.reports.sku_breakdown.exporter import compare_range
+
+                p1, p2 = compare_range(start, end)
+                resp = HttpResponse(
+                    build_excel(load(start, end), start, end, load(p1, p2), p1, p2),
+                    content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+                resp["Content-Disposition"] = f'attachment; filename="Designers_{start:%Y%m%d}_{end:%Y%m%d}.xlsx"'
+                resp["Cache-Control"] = "no-store"
+                return resp
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "Дизайнеры в продажах",
+        "start": start_s,
+        "end": end_s,
+        "presets": _presets(),
+        "error": error,
+        "hub_url": reverse("reports_hub"),
+    }
+    return render(request, "admin/reports/agents.html", context)
