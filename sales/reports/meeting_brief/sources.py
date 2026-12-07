@@ -118,6 +118,13 @@ def load_orders() -> pd.DataFrame:
     df["cancelled"] = (df["status"].eq(C.ST_CANCELLED) | df["change_status"].eq(C.ST_CANCELLED))
 
     df["cash_pmts"] = df["order_id"].astype(str).map(load_paid()).fillna(0.0).astype(float)
+
+    # Заказы, закрытые вручную в справочнике исключений, не участвуют в отчётах
+    closed = load_exclusions()["closed"]
+    if closed:
+        keys = df["order_id"].astype(str).str.strip().str.casefold()
+        nums = df["number"].astype(str).str.strip().str.casefold()
+        df = df[~(keys.isin(closed) | nums.isin(closed))].reset_index(drop=True)
     return df
 
 
@@ -216,7 +223,7 @@ def norm_client(v) -> str:
 
 def load_exclusions() -> dict:
     """Клиенты и заказы, которые не считаются долгом (справочник в админке)."""
-    out = {"clients": {}, "orders": {}, "commission": set(), "ok": True}
+    out = {"clients": {}, "orders": {}, "commission": set(), "closed": set(), "ok": True}
     try:
         from orders.models import DebtExclusion
 
@@ -226,6 +233,8 @@ def load_exclusions() -> dict:
                 out["clients"][norm_client(x.value)] = label
                 if x.reason == "commission":
                     out["commission"].add(norm_client(x.value))
+            elif x.reason == "closed":
+                out["closed"].add(x.value.strip().casefold())
             else:
                 out["orders"][x.value.strip().casefold()] = label
     except Exception:
