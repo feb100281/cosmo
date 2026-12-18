@@ -35,6 +35,13 @@ REPORTS = [
         "icon": "fa-solid fa-rotate-left",
     },
     {
+        "title": "Поступления (кэш)",
+        "text": "Excel: поступления денег по подразделениям, по дням и каждая операция; "
+                "отдельно оплаты по заказам другого подразделения. Любой период и подразделение.",
+        "url_name": "reports_cash",
+        "icon": "fa-solid fa-sack-dollar",
+    },
+    {
         "title": "Дизайнеры в продажах",
         "text": "Excel: какую долю оборота и заказов дают дизайнеры (агенты) — по подразделениям, менеджерам "
                 "и каждому дизайнеру. Любой период.",
@@ -180,3 +187,50 @@ def agents_view(request):
         "hub_url": reverse("reports_hub"),
     }
     return render(request, "admin/reports/agents.html", context)
+
+
+def cash_view(request):
+    """Детализация поступлений за период и подразделение."""
+    from sales.reports.cash_detail.data import cash_in, store_names
+
+    yesterday = date.today() - timedelta(days=1)
+    error = ""
+    start_s = request.GET.get("start") or yesterday.replace(day=1).isoformat()
+    end_s = request.GET.get("end") or yesterday.isoformat()
+    store = request.GET.get("store", "")
+
+    if request.GET.get("download"):
+        try:
+            start, end = date.fromisoformat(start_s), date.fromisoformat(end_s)
+        except ValueError:
+            error = "Укажите даты начала и конца периода"
+        else:
+            if start > end:
+                error = "Дата начала позже даты окончания"
+            elif (end - start).days + 1 > MAX_DAYS:
+                error = f"Период не может быть длиннее {MAX_DAYS} дней"
+            else:
+                from django.http import HttpResponse
+
+                from sales.reports.cash_detail.xlsx import build_cash_excel
+
+                resp = HttpResponse(
+                    build_cash_excel(cash_in(start, end, store or None), start, end, store or None),
+                    content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+                resp["Content-Disposition"] = f'attachment; filename="Cash_{start:%Y%m%d}_{end:%Y%m%d}.xlsx"'
+                resp["Cache-Control"] = "no-store"
+                return resp
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "Поступления (кэш)",
+        "start": start_s,
+        "end": end_s,
+        "store": store,
+        "stores": store_names(),
+        "presets": _presets(),
+        "error": error,
+        "hub_url": reverse("reports_hub"),
+    }
+    return render(request, "admin/reports/cash.html", context)

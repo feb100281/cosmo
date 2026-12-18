@@ -1,5 +1,5 @@
 # sales/reports/returns_detail/data.py
-"""Возвраты за период: деньги клиентам (как в газете и ДДС) и возврат товара (продажи)."""
+"""Возвраты за период: деньги клиентам и возврат товара (продажи)."""
 from __future__ import annotations
 
 from datetime import date
@@ -26,7 +26,7 @@ def _store_filter(col: str, store: str | None) -> tuple[str, list]:
 
 
 def money_returns(d1: date, d2: date, store: str | None = None) -> pd.DataFrame:
-    """Каждая операция возврата денег из orders_orderscf — тот же отбор, что в газете."""
+    """Каждая операция возврата денег из orders_orderscf."""
     extra, p = _store_filter("cf.store", store)
     df = _df(
         f"""
