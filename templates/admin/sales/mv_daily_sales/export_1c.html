@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div style="background:#fff;border:1px solid #d7ddd3;border-top:3px solid #1e3d32;border-radius:2px;padding:22px 26px;max-width:760px">
+  <p style="color:#5b6b63;margin:0 0 16px;font-size:14px">
+    Excel в формате отчёта о продажах 1С: одна строка — одна позиция, первая строка — заголовки, без итогов.
+    Последняя дата — не позже {{ max_date_fmt }}. Большие периоды удобнее выгружать по годам.
+  </p>
+  {% if error %}<div style="background:#f6e6e0;color:#b8492f;border-radius:2px;padding:8px 12px;margin-bottom:14px">{{ error }}</div>{% endif %}
+  <form method="get">
+    <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
+      <div><label style="display:block;font-size:12px;color:#5b6b63;margin-bottom:4px" for="s">С</label>
+        <input type="date" id="s" name="start" value="{{ start }}" max="{{ max_date }}" required
+               style="border:1px solid #c9d1c5;border-radius:2px;padding:6px 10px;font-size:14px"></div>
+      <div><label style="display:block;font-size:12px;color:#5b6b63;margin-bottom:4px" for="e">По</label>
+        <input type="date" id="e" name="end" value="{{ end }}" max="{{ max_date }}" required
+               style="border:1px solid #c9d1c5;border-radius:2px;padding:6px 10px;font-size:14px"></div>
+    </div>
+    <input type="hidden" name="download" value="1">
+    <div style="margin-top:20px;display:flex;gap:12px;align-items:center">
+      <button type="submit" style="border:0;border-radius:2px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer;background:#1e3d32;color:#fff">Скачать Excel</button>
+      <a href="{{ back_url }}" style="font-size:13px">← Дневные продажи</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

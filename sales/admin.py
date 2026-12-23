@@ -240,6 +240,11 @@ class MVSalesDailyAdmin(admin.ModelAdmin):
         urls = super().get_urls()
         my_urls = [
             path(
+                "export-1c/",
+                self.admin_site.admin_view(self.export_onec_view),
+                name=f"{MV_Daily_Sales._meta.app_label}_{MV_Daily_Sales._meta.model_name}_export_1c",
+            ),
+            path(
                 "<slug:pk>/print/",
                 self.admin_site.admin_view(self.print_daily_sales),
                 name=f"{MV_Daily_Sales._meta.app_label}_{MV_Daily_Sales._meta.model_name}_print",
@@ -267,6 +272,49 @@ class MVSalesDailyAdmin(admin.ModelAdmin):
             ),
         ]
         return my_urls + urls
+
+    def export_onec_view(self, request):
+        """Продажи за период в формате отчёта о продажах 1С (не позже MAX_DATE)."""
+        from django.http import HttpResponse
+
+        from sales.reports.onec_export import MAX_DATE, build_onec_sales_xlsx
+
+        error = ""
+        start_s = request.GET.get("start") or MAX_DATE.replace(month=1, day=1).isoformat()
+        end_s = request.GET.get("end") or MAX_DATE.isoformat()
+        if request.GET.get("download"):
+            try:
+                d1, d2 = date.fromisoformat(start_s), date.fromisoformat(end_s)
+            except ValueError:
+                error = "Укажите даты начала и конца периода"
+            else:
+                if d1 > d2:
+                    error = "Дата начала позже даты окончания"
+                elif d2 > MAX_DATE:
+                    error = f"Последняя дата — не позже {MAX_DATE:%d.%m.%Y}"
+                else:
+                    data, n = build_onec_sales_xlsx(d1, d2)
+                    if not n:
+                        error = "За этот период продаж нет"
+                    else:
+                        resp = HttpResponse(
+                            data,
+                            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        )
+                        resp["Content-Disposition"] = f'attachment; filename="Sales_{d1:%Y%m%d}_{d2:%Y%m%d}.xlsx"'
+                        resp["Cache-Control"] = "no-store"
+                        return resp
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Продажи в формате 1С",
+            "start": start_s,
+            "end": end_s,
+            "max_date": MAX_DATE.isoformat(),
+            "max_date_fmt": f"{MAX_DATE:%d.%m.%Y}",
+            "error": error,
+            "back_url": reverse(f"admin:{MV_Daily_Sales._meta.app_label}_{MV_Daily_Sales._meta.model_name}_changelist"),
+        }
+        return render(request, "admin/sales/mv_daily_sales/export_1c.html", context)
 
     # --- View печати ---
     def print_daily_sales(self, request, pk: str):
