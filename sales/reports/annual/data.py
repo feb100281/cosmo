@@ -36,7 +36,7 @@ def sales(d1: date, d2: date) -> pd.DataFrame:
                COALESCE(r.name, c.name, %s) AS root,
                COALESCE(c.name, %s) AS cat,
                COALESCE(mf.report_name, mf.name, %s) AS brand,
-               NULLIF(TRIM(s.client_order_number), '') AS order_no,
+               CAST(s.orders_id AS CHAR) AS order_no,
                SUM(s.dt) AS dt, SUM(s.cr) AS cr, SUM(s.quant_dt - s.quant_cr) AS qty
         FROM sales_salesdata s
         LEFT JOIN corporate_stores st ON st.id = s.store_id

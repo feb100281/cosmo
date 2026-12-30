@@ -1,4 +1,5 @@
 {% extends "admin/base_site.html" %}
+{% load l10n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content_title %}<h1>{{ title }}</h1>{% endblock %}
 
@@ -35,7 +36,7 @@
   <form id="mb-form" method="get">
     <div class="mb-years">
       {% for y in years %}
-        <label><input type="radio" name="year" value="{{ y }}" {% if y|stringformat:"s" == year %}checked{% endif %}><span>{{ y }}</span></label>
+        <label><input type="radio" name="year" value="{{ y|unlocalize }}" {% if y|stringformat:"d" == year %}checked{% endif %}><span>{{ y|unlocalize }}</span></label>
       {% endfor %}
     </div>
     <input type="hidden" name="download" value="1">
@@ -54,7 +55,7 @@
     <ul>
       <li>главное за год и выводы;</li>
       <li>выбранный год против прошлого: показатели, месяцы, подразделения, менеджеры, категории и бренды;</li>
-      <li>динамика по годам с {{ years|last }} года;</li>
+      <li>динамика по годам с {{ years|last|unlocalize }} года;</li>
       <li>возвраты и выплаты дизайнерам по подразделениям.</li>
     </ul>
     Текущий год считается по последнюю дату загруженных продаж, прошлые годы — полностью.

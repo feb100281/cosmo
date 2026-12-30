@@ -254,7 +254,7 @@ def annual_view(request):
 
     if request.GET.get("download"):
         try:
-            year = int(year_s)
+            year = int("".join(ch for ch in year_s if ch.isdigit()))
         except ValueError:
             error = "Выберите год"
         else:
