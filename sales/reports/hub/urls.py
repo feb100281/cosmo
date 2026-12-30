@@ -10,4 +10,5 @@ urlpatterns = [
     path("returns/", admin.site.admin_view(views.returns_view), name="reports_returns"),
     path("cash/", admin.site.admin_view(views.cash_view), name="reports_cash"),
     path("agents/", admin.site.admin_view(views.agents_view), name="reports_agents"),
+    path("annual/", admin.site.admin_view(views.annual_view), name="reports_annual"),
 ]

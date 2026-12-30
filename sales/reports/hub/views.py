@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from django.contrib import admin
 from django.shortcuts import render
@@ -47,6 +48,13 @@ REPORTS = [
                 "и каждому дизайнеру. Любой период.",
         "url_name": "reports_agents",
         "icon": "fa-solid fa-pen-ruler",
+    },
+    {
+        "title": "Годовой отчёт",
+        "text": "PDF: итоги года по сети и подразделениям — отгрузки, поступления денег, средний чек, возвраты, "
+                "выплаты дизайнерам, менеджеры и категории. Сравнение с прошлым годом и динамика по годам.",
+        "url_name": "reports_annual",
+        "icon": "fa-solid fa-book",
     },
 ]
 
@@ -234,3 +242,44 @@ def cash_view(request):
         "hub_url": reverse("reports_hub"),
     }
     return render(request, "admin/reports/cash.html", context)
+
+
+def annual_view(request):
+    """Годовой отчёт (PDF): год против прошлого и динамика по годам."""
+    from sales.reports.annual.data import available_years
+
+    error = ""
+    years = available_years()
+    year_s = request.GET.get("year") or (str(years[0]) if years else "")
+
+    if request.GET.get("download"):
+        try:
+            year = int(year_s)
+        except ValueError:
+            error = "Выберите год"
+        else:
+            from django.http import HttpResponse
+
+            from sales.reports.annual import config as annual_config
+            from sales.reports.annual.report import build_pdf
+
+            try:
+                pdf = build_pdf(year)
+            except ValueError as exc:
+                error = str(exc)
+            else:
+                resp = HttpResponse(pdf, content_type="application/pdf")
+                name = annual_config.PDF_FILENAME.format(year=year)
+                resp["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
+                resp["Cache-Control"] = "no-store"
+                return resp
+
+    context = {
+        **admin.site.each_context(request),
+        "title": "Годовой отчёт",
+        "years": years,
+        "year": year_s,
+        "error": error,
+        "hub_url": reverse("reports_hub"),
+    }
+    return render(request, "admin/reports/annual.html", context)
