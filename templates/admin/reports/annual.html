@@ -1,0 +1,75 @@
+{% extends "admin/base_site.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .mb-card { background: #fff; border: 1px solid #d7ddd3; border-top: 3px solid #1e3d32; border-radius: 2px;
+             padding: 22px 26px; max-width: 760px; }
+  .mb-card p.lead { color: #5b6b63; margin: 0 0 18px; font-size: 14px; }
+  .mb-years { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .mb-years label { cursor: pointer; }
+  .mb-years input { display: none; }
+  .mb-years span { display: inline-block; border: 1px solid #1e3d32; background: #fff; color: #1e3d32; border-radius: 2px;
+                   padding: 6px 18px; font-size: 14px; }
+  .mb-years input:checked + span, .mb-years span:hover { background: #1e3d32; color: #fff; }
+  .mb-actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .mb-actions button { border: 0; border-radius: 2px; padding: 9px 18px; font-size: 14px; font-weight: 600;
+                       cursor: pointer; background: #1e3d32; color: #fff; }
+  .mb-actions a { font-size: 13px; }
+  .mb-note { margin-top: 18px; font-size: 12.5px; color: #5b6b63; line-height: 1.55; }
+  .mb-note ul { margin: 6px 0 0; padding-left: 18px; }
+  .mb-error { background: #f6e6e0; color: #b8492f; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; }
+  .mb-wait { display: none; margin-top: 12px; color: #5b6b63; font-size: 13px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-card">
+  <p class="lead">Итоги года по сети и подразделениям: отгрузки, поступления денег, средний чек, возвраты,
+    выплаты дизайнерам, менеджеры и категории — с выводами и графиками.</p>
+  {% if error %}<div class="mb-error">{{ error }}</div>{% endif %}
+
+  {% if years %}
+  <form id="mb-form" method="get">
+    <div class="mb-years">
+      {% for y in years %}
+        <label><input type="radio" name="year" value="{{ y }}" {% if y|stringformat:"s" == year %}checked{% endif %}><span>{{ y }}</span></label>
+      {% endfor %}
+    </div>
+    <input type="hidden" name="download" value="1">
+    <div class="mb-actions">
+      <button type="submit">Скачать PDF</button>
+      <a href="{{ hub_url }}">← Все отчёты</a>
+    </div>
+    <div class="mb-wait" id="mb-wait">Отчёт формируется, это может занять до минуты…</div>
+  </form>
+  {% else %}
+    <div class="mb-error">В базе нет продаж.</div>
+  {% endif %}
+
+  <div class="mb-note">
+    В отчёте:
+    <ul>
+      <li>главное за год и выводы;</li>
+      <li>выбранный год против прошлого: показатели, месяцы, подразделения, менеджеры, категории и бренды;</li>
+      <li>динамика по годам с {{ years|last }} года;</li>
+      <li>возвраты и выплаты дизайнерам по подразделениям.</li>
+    </ul>
+    Текущий год считается по последнюю дату загруженных продаж, прошлые годы — полностью.
+  </div>
+</div>
+
+<script>
+  (function () {
+    var f = document.getElementById("mb-form");
+    if (!f) return;
+    f.addEventListener("submit", function () {
+      var w = document.getElementById("mb-wait");
+      w.style.display = "block";
+      setTimeout(function () { w.style.display = "none"; }, 30000);
+    });
+  })();
+</script>
+{% endblock %}

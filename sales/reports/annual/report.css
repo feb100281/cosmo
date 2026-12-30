@@ -1,0 +1,87 @@
+@font-face { font-family: "PT Serif R"; font-weight: 400; font-style: normal; src: url("static/fonts/PTSerif-Regular.ttf"); }
+@font-face { font-family: "PT Serif R"; font-weight: 700; font-style: normal; src: url("static/fonts/PTSerif-Bold.ttf"); }
+@font-face { font-family: "PT Serif R"; font-weight: 400; font-style: italic; src: url("static/fonts/PTSerif-Italic.ttf"); }
+
+@page {
+  size: A4; margin: 16mm 14mm 18mm 14mm;
+  @bottom-left { content: "__FOOTER__"; font: italic 7.5pt "PT Serif R", serif; color: #8a8a8a; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "PT Serif R", serif; color: #8a8a8a; }
+}
+@page :first { @bottom-left { content: none; } }
+
+:root { --accent: #7a1f2b; --ink: #1f1f1f; --muted: #8a8a8a; --rule: #d8d2ca; --soft: #f6f3ef; }
+* { box-sizing: border-box; }
+html { font-family: "PT Serif R", Georgia, serif; font-size: 8.6pt; color: var(--ink); line-height: 1.35; }
+body { margin: 0; }
+
+.page { page-break-before: always; }
+h1 { font-size: 24pt; font-weight: 700; margin: 10mm 0 2mm; letter-spacing: -0.2pt; }
+h2 { color: var(--accent); font-size: 12pt; font-weight: 700; margin: 6mm 0 1.2mm; padding-bottom: 1mm;
+     border-bottom: 0.8pt solid var(--accent); page-break-after: avoid; }
+.page > h2:first-child { margin-top: 0; font-size: 15pt; }
+.sec-note { font-style: italic; color: var(--muted); margin: 0 0 2.5mm; font-size: 8pt; page-break-after: avoid; }
+.lead { color: #555; font-size: 9.5pt; margin-bottom: 7mm; }
+
+.masthead { display: flex; justify-content: space-between; border-bottom: 2pt solid var(--accent); padding-bottom: 2mm;
+            font-size: 8pt; text-transform: uppercase; letter-spacing: 1.2pt; }
+.masthead .brand { color: var(--accent); font-weight: 700; }
+.masthead .doc { color: var(--muted); }
+
+table.kpis { width: 100%; border-collapse: collapse; margin: 0 0 4mm; table-layout: fixed; }
+table.kpis td { border-top: 0.6pt solid var(--rule); border-bottom: 0.6pt solid var(--rule); padding: 3mm 3mm 3mm 0;
+                vertical-align: top; }
+table.kpis td + td { padding-left: 3mm; border-left: 0.6pt solid var(--rule); }
+table.kpis tr:first-child td { border-top: 1.4pt solid var(--ink); }
+.k-l { font-size: 7pt; text-transform: uppercase; letter-spacing: 0.6pt; color: var(--muted); }
+.k-v { font-size: 15pt; font-weight: 700; margin: 1mm 0 0.6mm; white-space: nowrap; }
+.k-s { font-size: 7.5pt; color: #555; }
+
+ul.insights { margin: 1mm 0 0; padding: 0; list-style: none; }
+ul.insights li { padding: 1.4mm 0 1.4mm 5mm; border-bottom: 0.4pt solid var(--rule); position: relative; font-size: 9pt; }
+ul.insights li::before { content: ""; position: absolute; left: 0; top: 2.9mm; width: 2mm; height: 2mm; background: var(--accent); }
+.toc-wrap { margin-top: 4mm; }
+ol.toc { margin: 0; padding-left: 5mm; color: #444; }
+ol.toc li { padding: 0.6mm 0; }
+
+table.t { width: 100%; border-collapse: collapse; margin: 0 0 2mm; font-variant-numeric: tabular-nums; }
+table.t th { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3pt; color: #555;
+             text-align: left; padding: 1.3mm 1.6mm; border-top: 1.2pt solid var(--ink); border-bottom: 0.6pt solid var(--ink);
+             vertical-align: bottom; }
+table.t td:first-child { white-space: nowrap; }
+table.t td { padding: 1.2mm 1.6mm; border-bottom: 0.4pt solid var(--rule); vertical-align: top; }
+table.t tbody tr:nth-child(even) td { background: var(--soft); }
+table.t tfoot td { font-weight: 700; border-top: 0.8pt solid var(--ink); border-bottom: 1.2pt solid var(--ink); background: none; }
+table.t tr { page-break-inside: avoid; }
+table.compact td { padding: 0.9mm 1.4mm; font-size: 8pt; }
+table.compact th { padding: 1.1mm 1.4mm; }
+.n { text-align: right !important; white-space: nowrap; }
+.b { font-weight: 700; }
+.sep { border-left: 0.6pt solid var(--rule); }
+.pos { color: #2f6b3a; }
+.neg { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 7.3pt; }
+.thn { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.fn { color: var(--muted); font-size: 7.5pt; }
+.tag { display: inline-block; margin-left: 1.5mm; padding: 0 1.2mm; font-size: 6.5pt; border: 0.5pt solid var(--accent);
+       color: var(--accent); text-transform: uppercase; letter-spacing: 0.3pt; }
+tr.sub td { font-style: italic; font-size: 7.5pt; color: #555; }
+tr.rest td { font-style: italic; color: #555; }
+
+.chart { margin: 0 0 2mm; page-break-inside: avoid; }
+.chart svg { width: 100%; height: auto; }
+.chart.small svg { width: 100%; }
+.cap { font-size: 7.3pt; color: var(--muted); font-style: italic; text-align: center; }
+
+table.two { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.two > tbody > tr > td, table.two > tr > td { vertical-align: top; padding: 0 2.5mm 0 0; }
+table.two > tbody > tr > td + td, table.two > tr > td + td { padding: 0 0 0 2.5mm; }
+
+p.note { font-size: 7.5pt; color: #555; font-style: italic; margin: 1.5mm 0; }
+ul.method { margin: 0; padding-left: 4mm; font-size: 8pt; }
+ul.method li { margin-bottom: 1.4mm; }
+.generated { margin-top: 6mm; font-size: 7pt; color: var(--muted); text-align: right; }
+
+table.cover-bottom { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2mm; }
+table.cover-bottom td { vertical-align: top; }
+tr.cmp td { font-style: italic; color: #555; border-bottom: 1.2pt solid var(--ink); }
